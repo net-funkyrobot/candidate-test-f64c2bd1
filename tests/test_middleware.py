@@ -5,6 +5,7 @@ import pytest
 from django.contrib.auth.models import AnonymousUser, User
 from django.http.request import HttpRequest
 from django.test import RequestFactory
+from django.utils import timezone
 
 from visitors.middleware import VisitorRequestMiddleware, VisitorSessionMiddleware
 from visitors.models import Visitor
@@ -61,10 +62,25 @@ class TestVisitorRequestMiddleware(TestVisitorMiddlewareBase):
         assert not request.visitor
 
     def test_token_expired_is_invalid(self, visitor: Visitor) -> None:
-        pass
+        visitor.expires_at = timezone.now() - timezone.timedelta(days=1)
+        visitor.save()
+
+        request = self.request(visitor.tokenise("/"))
+        middleware = VisitorRequestMiddleware(lambda r: r)
+        middleware(request)
+        assert not request.user.is_visitor
+        assert not request.visitor
 
     def test_max_visits_exceeded_is_invalid(self, visiotr: Visitor) -> None:
-        pass
+        visitor.max_visits = 3
+        visitor.max_visits_count = 3
+        visitor.save()
+
+        request = self.request(visitor.tokenise("/"))
+        middleware = VisitorRequestMiddleware(lambda r: r)
+        middleware(request)
+        assert not request.user.is_visitor
+        assert not request.visitor
 
     def test_valid_token(self, visitor: Visitor) -> None:
         request = self.request(visitor.tokenise("/"))
@@ -123,8 +139,60 @@ class TestVisitorSessionMiddleware(TestVisitorMiddlewareBase):
         assert not request.visitor
         assert not request.session.get(VISITOR_SESSION_KEY)
 
-    def test_max_visits_count_incremented_first_time(self) -> None:
-        pass
+    def test_max_visits_count_incremented_first_time(self, visitor: Visitor) -> None:
+        """When max_visits is set the count should be incremented when the visitor
+        session is created for the first time
+        """
+        visitor.max_visits = 3
+        visitor.save()
+        assert visitor.max_visits_count == 0
 
-    def test_max_visits_count_not_incremented_when_visitor_in_session(self) -> None:
-        pass
+        request = self.request("/", is_visitor=True, visitor=visitor)
+        assert not request.session.get(VISITOR_SESSION_KEY)
+        middleware = VisitorSessionMiddleware(lambda r: r)
+        middleware(request)
+        assert request.user.is_visitor
+        assert request.visitor == visitor
+
+        visitor.refresh_from_db()
+        assert visitor.visit_count == 1
+
+    def test_max_visits_count_not_incremented_when_visitor_in_session(
+        self,
+        visitor: Visitor,
+    ) -> None:
+        """When max_visits is set and the visitor is already in the session, the count
+        should NOT be incremented
+        """
+        visitor.max_visits = 3
+        visitor.max_visits_count = 1
+        visitor.save()
+
+        request = self.request("/", is_visitor=True, visitor=visitor)
+        request.session[VISITOR_SESSION_KEY] = visitor.session_data
+        middleware = VisitorSessionMiddleware(lambda r: r)
+        middleware(request)
+        assert request.user.is_visitor
+        assert request.visitor == visitor
+
+        visitor.refresh_from_db()
+        assert visitor.visit_count == 1
+
+    def test_max_visits_count_not_incremented_when_max_visits_not_set(
+        self,
+        visitor: Visitor,
+    ) -> None:
+        """When max_visits is NOT set, the feature should be ignored and the count
+        should NOT be incremented
+        """
+        assert visitor.max_visits is None
+        assert visitor.max_visits_count is None
+
+        request = self.request("/", is_visitor=True, visitor=visitor)
+        request.session[VISITOR_SESSION_KEY] = visitor.session_data
+        middleware = VisitorSessionMiddleware(lambda r: r)
+        middleware(request)
+        assert request.user.is_visitor
+        assert request.visitor == visitor
+
+        assert visitor.max_visits_count is None
