@@ -60,30 +60,35 @@ class VisitorSessionMiddleware:
         The first time this middleware runs after a new session is created
         this will push the `request.visitor` info into the session.
         Subsequent requests will then get the data out of the session.
-
         """
-        # This will only be true directly after VisitorRequestMiddleware
-        # has set the values. All subsequent requests in the session will
-        # start with is_visitor=False and pick up the visitor info from
-        # the session.
-        if request.visitor:
-            session.stash_visitor_uuid(request)
-            return self.get_response(request)
-
-        # We don't have a visitor object, but there may be one in the session
-        if not (visitor_uuid := session.get_visitor_uuid(request)):
-            return self.get_response(request)
-
-        try:
-            visitor = Visitor.objects.get(
-                uuid=visitor_uuid,
+        session_visitor = None
+        session_uuid = session.get_visitor_uuid(request)
+        if session_uuid:
+            session_visitor = Visitor.objects.filter(
+                uuid=session_uuid,
                 is_active=True,
-            )
-        except Visitor.DoesNotExist:
+            ).first()
+
+        if request.visitor:
+            # We only store (or create) the visitor session once
+            # Otherwise each page refresh will reset the expiry and increment
+            if not session_visitor or session_visitor.uuid != request.visitor.uuid:
+                session.stash_visitor_uuid(request)
+
+                # gettattr because migrations may not have run yet
+                if getattr(request.visitor, "max_visits") is not None:
+                    request.visitor.max_visits_count = (
+                        request.visitor.max_visits_count + 1
+                        if request.visitor.max_visits_count is not None
+                        else 1
+                    )
+                    request.visitor.save()
+
+        if session_uuid and not session_visitor:
             session.clear_visitor_uuid(request)
-            return self.get_response(request)
-        else:
-            request.visitor = visitor
+
+        if session_visitor and not request.visitor:
+            request.visitor = session_visitor
             request.user.is_visitor = True
 
         return self.get_response(request)

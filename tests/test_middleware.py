@@ -145,7 +145,7 @@ class TestVisitorSessionMiddleware(TestVisitorMiddlewareBase):
         """
         visitor.max_visits = 3
         visitor.save()
-        assert visitor.max_visits_count == 0
+        assert visitor.max_visits_count is None
 
         request = self.request("/", is_visitor=True, visitor=visitor)
         assert not request.session.get(VISITOR_SESSION_KEY)
@@ -155,7 +155,7 @@ class TestVisitorSessionMiddleware(TestVisitorMiddlewareBase):
         assert request.visitor == visitor
 
         visitor.refresh_from_db()
-        assert visitor.visit_count == 1
+        assert visitor.max_visits_count == 1
 
     def test_max_visits_count_not_incremented_when_visitor_in_session(
         self,
@@ -176,7 +176,7 @@ class TestVisitorSessionMiddleware(TestVisitorMiddlewareBase):
         assert request.visitor == visitor
 
         visitor.refresh_from_db()
-        assert visitor.visit_count == 1
+        assert visitor.max_visits_count == 1
 
     def test_max_visits_count_not_incremented_when_max_visits_not_set(
         self,
