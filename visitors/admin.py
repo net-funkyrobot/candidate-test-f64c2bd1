@@ -51,6 +51,8 @@ class VisitorsAdmin(admin.ModelAdmin):
         "email",
         "created_at",
         "expires_at",
+        "max_visits",
+        "max_visits_count",
         "is_active",
         "_is_valid",
     )
@@ -61,6 +63,7 @@ class VisitorsAdmin(admin.ModelAdmin):
         "_context",
         "is_active",
         "expires_at",
+        "max_visits_count",
     )
     search_fields = (
         "first_name",
