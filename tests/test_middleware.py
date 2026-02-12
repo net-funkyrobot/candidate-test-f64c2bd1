@@ -82,6 +82,25 @@ class TestVisitorRequestMiddleware(TestVisitorMiddlewareBase):
         assert not request.user.is_visitor
         assert not request.visitor
 
+    @pytest.mark.parametrize(
+        "max_visits_count",
+        (0, 1, 2),
+    )
+    def test_max_visits_exceeded_is_valid(
+        self,
+        max_visits_count: int | None,
+        visitor: Visitor,
+    ) -> None:
+        visitor.max_visits = 3
+        visitor.max_visits_count = max_visits_count
+        visitor.save()
+
+        request = self.request(visitor.tokenise("/"))
+        middleware = VisitorRequestMiddleware(lambda r: r)
+        middleware(request)
+        assert request.user.is_visitor
+        assert request.visitor
+
     def test_valid_token(self, visitor: Visitor) -> None:
         request = self.request(visitor.tokenise("/"))
         middleware = VisitorRequestMiddleware(lambda r: r)
@@ -145,7 +164,7 @@ class TestVisitorSessionMiddleware(TestVisitorMiddlewareBase):
         """
         visitor.max_visits = 3
         visitor.save()
-        assert visitor.max_visits_count is None
+        assert visitor.max_visits_count == 0
 
         request = self.request("/", is_visitor=True, visitor=visitor)
         assert not request.session.get(VISITOR_SESSION_KEY)
@@ -186,7 +205,7 @@ class TestVisitorSessionMiddleware(TestVisitorMiddlewareBase):
         should NOT be incremented
         """
         assert visitor.max_visits is None
-        assert visitor.max_visits_count is None
+        assert visitor.max_visits_count is 0
 
         request = self.request("/", is_visitor=True, visitor=visitor)
         request.session[VISITOR_SESSION_KEY] = visitor.session_data
@@ -195,4 +214,4 @@ class TestVisitorSessionMiddleware(TestVisitorMiddlewareBase):
         assert request.user.is_visitor
         assert request.visitor == visitor
 
-        assert visitor.max_visits_count is None
+        assert visitor.max_visits_count is 0
