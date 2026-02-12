@@ -52,6 +52,9 @@ class Visitor(models.Model):
         ),
     )
 
+    max_visits = models.IntegerField(blank=True, null=True)
+    max_visits_count = models.IntegerField(blank=True, null=True)
+
     class Meta:
         verbose_name = "Visitor pass"
         verbose_name_plural = "Visitor passes"
