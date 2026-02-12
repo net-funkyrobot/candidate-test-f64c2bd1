@@ -89,6 +89,14 @@ class Visitor(models.Model):
         return self.expires_at < tz_now()
 
     @property
+    def has_reached_max_visits(self) -> bool:
+        return (
+            self.max_visits_count >= self.max_visits
+            if self.max_visits is not None
+            else False
+        )
+
+    @property
     def is_valid(self) -> bool:
         """Return True if the token is active and not yet expired."""
         return self.is_active and not self.has_expired
@@ -99,6 +107,10 @@ class Visitor(models.Model):
             raise InvalidVisitorPass("Visitor pass is inactive")
         if self.has_expired:
             raise InvalidVisitorPass("Visitor pass has expired")
+        if self.has_reached_max_visits:
+            raise InvalidVisitorPass(
+                "Visitor pass has reached maximum number of visits"
+            )
 
     def serialize(self) -> dict:
         """

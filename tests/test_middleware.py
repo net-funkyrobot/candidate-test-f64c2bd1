@@ -71,7 +71,7 @@ class TestVisitorRequestMiddleware(TestVisitorMiddlewareBase):
         assert not request.user.is_visitor
         assert not request.visitor
 
-    def test_max_visits_exceeded_is_invalid(self, visiotr: Visitor) -> None:
+    def test_max_visits_exceeded_is_invalid(self, visitor: Visitor) -> None:
         visitor.max_visits = 3
         visitor.max_visits_count = 3
         visitor.save()
