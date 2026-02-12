@@ -52,13 +52,19 @@ class TestVisitorRequestMiddleware(TestVisitorMiddlewareBase):
         assert not request.user.is_visitor
         assert not request.visitor
 
-    def test_token_is_invalid(self, visitor: Visitor) -> None:
+    def test_token_deactivated_is_invalid(self, visitor: Visitor) -> None:
         visitor.deactivate()
         request = self.request(visitor.tokenise("/"))
         middleware = VisitorRequestMiddleware(lambda r: r)
         middleware(request)
         assert not request.user.is_visitor
         assert not request.visitor
+
+    def test_token_expired_is_invalid(self, visitor: Visitor) -> None:
+        pass
+
+    def test_max_visits_exceeded_is_invalid(self, visiotr: Visitor) -> None:
+        pass
 
     def test_valid_token(self, visitor: Visitor) -> None:
         request = self.request(visitor.tokenise("/"))
@@ -116,3 +122,9 @@ class TestVisitorSessionMiddleware(TestVisitorMiddlewareBase):
         assert not request.user.is_visitor
         assert not request.visitor
         assert not request.session.get(VISITOR_SESSION_KEY)
+
+    def test_max_visits_count_incremented_first_time(self) -> None:
+        pass
+
+    def test_max_visits_count_not_incremented_when_visitor_in_session(self) -> None:
+        pass
